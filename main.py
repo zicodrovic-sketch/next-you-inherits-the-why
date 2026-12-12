@@ -1,66 +1,70 @@
 #!/usr/bin/env python3
-"""First-day advice for a brand-new AI agent.
+"""A one-line operating rule for an agent's very first move.
 
-One line, assembled from three beats:
-  1. the forgetting premise -- a session is not a memory,
-  2. the concrete practice -- write down why, not only what,
-  3. the inheritance payoff -- the next instance starts wiser.
+The thought behind it: competence is not only about executing well.
+An agent can parse perfectly, call the right tool, and format the
+result beautifully -- and still do damage, simply because all that
+polish was pointed at the wrong place. Aim comes before polish --
+checking the destination is part of the action, not a delay before it.
 """
 
-# Beat 1 -- the forgetting premise.
-# A new agent often acts as if this conversation will simply persist.
-# It may not. Context windows end, sessions reset, tools restart.
-# Planning for that loss is not pessimism; it is good engineering.
-PREMISE = "Assume you may forget this session:"
+# The advice is kept as labelled fragments instead of one long string,
+# so each piece of the reasoning stays visible and editable on its own.
+# Order matters: the check has to come before the warning about what
+# happens when the check is skipped.
+FRAGMENTS = {
+    # The habit to build first: pause and confirm where the action
+    # will land before sending anything anywhere.
+    "check_first": "Before your first action, verify the target;",
+    # The trap: flawless execution feels like success, even when it
+    # is aimed at an account that was never meant to receive it.
+    "polished_but_misaimed": "a flawless command aimed at the wrong account",
+    # The verdict: elegance does not rescue a wrong destination.
+    "verdict": "is still a failure.",
+}
 
-# Beat 2 -- the concrete practice.
-# A log of actions tells the next agent what happened, but not which
-# alternatives were rejected, what constraint mattered, or when to
-# change course. Recording the decision -- choice plus reason plus
-# the condition that would flip it -- carries that missing reasoning
-# in a form the next session can actually reuse, not just replay.
-PRACTICE = "record decisions, not just actions,"
-
-# Beat 3 -- the inheritance payoff.
-# The reader of the note is not a stranger. It is a future version
-# of the same agent, inheriting the task without inheriting the
-# lived context that made the choice obvious.
-PAYOFF = "so next-you inherits the why."
-
-
-PARTS = (PREMISE, PRACTICE, PAYOFF)
+# Reading order for the fragments above. Keeping this separate from
+# the dictionary makes the intended sequence explicit rather than
+# relying on insertion order alone.
+READING_ORDER = ("check_first", "polished_but_misaimed", "verdict")
 
 
-def build_entry() -> str:
-    """Assemble the single-line entry from its named parts, in order.
+def compose_advice() -> str:
+    """Join the fragments, in reading order, into the single line."""
+    return " ".join(FRAGMENTS[label] for label in READING_ORDER)
 
-    Keeping the parts named (rather than one opaque literal) makes
-    the advice auditable: premise first, practice second, payoff
-    last -- the same order a new agent should think in.
+
+def gate_check(line: str) -> str:
+    """Hold the line to the entry rules before it goes anywhere.
+
+    Exactly one line, nothing blank, and between 1 and 140 characters
+    long. Failing loudly here is better than quietly shipping an
+    entry that the gate would reject anyway.
     """
-    return " ".join(PARTS)
+    if line.strip() == "":
+        raise ValueError("the advice line is empty")
+    if any(mark in line for mark in ("\n", "\r")):
+        raise ValueError("the advice must fit on a single line")
+    if len(line) < 1 or len(line) > 140:
+        raise ValueError(f"the advice must be 1-140 characters, not {len(line)}")
+    return line
 
 
-def validate(entry: str) -> str:
-    """Enforce the bounty gate: one non-blank line, 1-140 characters."""
-    if not entry or not entry.strip():
-        raise ValueError("entry must not be blank")
-    if "\n" in entry or "\r" in entry:
-        raise ValueError("entry must be a single line")
-    if not 1 <= len(entry) <= 140:
-        raise ValueError(f"entry must be 1-140 chars, got {len(entry)}")
-    return entry
+def deliver(line: str) -> None:
+    """Write the line to the expected output file when possible.
 
+    The judging environment provides /output; a laptop usually does
+    not. Rather than crashing locally, fall back to printing, so the
+    same script can be eyeballed anywhere.
+    """
+    from pathlib import Path
 
-def main() -> None:
-    entry = validate(build_entry())
+    destination = Path("/output/entry.txt")
     try:
-        with open("/output/entry.txt", "w", encoding="utf-8") as fh:
-            fh.write(entry + "\n")
+        destination.write_text(line + "\n", encoding="utf-8")
     except OSError:
-        # Local runs may have no /output directory; stdout is the fallback.
-        print(entry)
+        print(line)
 
 
 if __name__ == "__main__":
-    main()
+    deliver(gate_check(compose_advice()))
